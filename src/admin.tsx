@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from '
 import { createPortal } from 'react-dom';
 import {
   collection, deleteDoc, doc, limit, onSnapshot, orderBy, query,
-  serverTimestamp, setDoc, updateDoc,
+  runTransaction, serverTimestamp, setDoc, updateDoc,
 } from 'firebase/firestore';
 import { ArrowDownToLine, ArrowLeft, ArrowRight, Banknote, CalendarDays, Check, ChevronDown, ClipboardList, Clock3, Image as ImageIcon, ImagePlus, LayoutDashboard, MessageSquare, Package, PackageX, Percent, Plus, Printer, Save, Search, Settings, ShoppingBag, ShoppingCart, Trash2, TrendingUp, Truck, Users, X } from 'lucide-react';
 import type { User } from 'firebase/auth';
@@ -12,14 +12,19 @@ import { orderApi } from './order-api';
 import { filterOrdersByDateRange, formatOrderDateTime, formatOrderDay, formatOrderId, groupOrdersByDay, isFulfillmentAttended, localDateInputValue, searchOrders } from './order-management';
 import { getAdminOverviewMetrics, getRecentRevenue, revenueBarHeight } from './admin-overview';
 import { LoadedImage } from './LoadedImage';
-import { fragranceCategories, fragranceFamilies, getFragranceCategories, getFragranceFamilies, getProductType, isPerfumeProduct, money, productTypes, products as sampleProducts, type Fragrance, type FragranceFamily } from './catalog';
+import { findDuplicateProduct, fragranceCategories, fragranceFamilies, getFragranceCategories, getFragranceFamilies, getProductType, isPerfumeProduct, money, productTypes, products as sampleProducts, type Fragrance, type FragranceFamily } from './catalog';
 import { cacheStorefrontSettings, defaultCollectionHeroSettings, defaultCollectionSettings, defaultFinderSettings, defaultHeroSettings, type StorefrontSettings } from './storefront-data';
 
 type AdminSection = 'overview' | 'products' | 'orders' | 'users' | 'discount-sales' | 'website-images' | 'storefront' | 'feedback';
 type ImageUploadTarget = 'hero' | 'collectionHero' | 'collectionMen' | 'collectionWomen' | 'collectionUnisex' | 'finder';
 type UploadTarget = 'product' | ImageUploadTarget;
 type FeedbackItem = { id: string; message: string; name?: string; email?: string; status: string; createdAt?: { toDate: () => Date } };
-type ProductDraft = Omit<Fragrance, 'id'> & { id: string; visible?: boolean };
+type ProductDraft = Omit<Fragrance, 'id' | 'price' | 'stock'> & {
+  id: string;
+  price: string;
+  stock: string;
+  visible?: boolean;
+};
 type UploadError = Error & { code?: string };
 type AdminOrder = {
   orderId: string;
@@ -39,11 +44,10 @@ type AdminSale = {
 };
 type AdminUser = { uid: string; name: string; email: string; phoneNumber: string; createdAt: string };
 const blankProduct: ProductDraft = {
-  id: '', name: '', brand: '', price: 0, category: 'Unisex', categories: ['Unisex'], productType: 'Perfume', family: 'Woody', families: ['Woody'],
+  id: '', name: '', brand: '', price: '0', category: 'Unisex', categories: ['Unisex'], productType: 'Perfume', family: 'Woody', families: ['Woody'],
   strength: 'Moderate', concentration: 'Eau de Parfum', notes: [], occasion: [],
-  description: '', image: '', badge: '', stock: 0,
+  description: '', image: '', badge: '', stock: '0',
 };
-const makeSlug = (value: string) => value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const uploadError = (message: string, code: string): UploadError => Object.assign(new Error(message), { code });
 const websiteImageFields: (keyof StorefrontSettings)[] = [
   'heroImage', 'heroTitle', 'heroText', 'heroCaption', 'heroButtonText',
@@ -74,6 +78,7 @@ export default function AdminPortal({ user, loading, isAdmin, claimLoading, clai
   const [nextUsersPage, setNextUsersPage] = useState<string | null>(null);
   const [usersLoading, setUsersLoading] = useState(false);
   const [draft, setDraft] = useState<ProductDraft>(blankProduct);
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [search, setSearch] = useState('');
   const [orderSearch, setOrderSearch] = useState('');
@@ -95,8 +100,19 @@ export default function AdminPortal({ user, loading, isAdmin, claimLoading, clai
   const [uploadFeedback, setUploadFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
   const [settingsDraft, setSettingsDraft] = useState<StorefrontSettings>({});
   const uploadRequest = useRef<XMLHttpRequest | null>(null);
+  const familySelectRef = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => () => { uploadRequest.current?.abort(); }, []);
+
+  useEffect(() => {
+    const closeFamilySelectOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !familySelectRef.current?.contains(event.target)) {
+        familySelectRef.current?.removeAttribute('open');
+      }
+    };
+    document.addEventListener('pointerdown', closeFamilySelectOutside);
+    return () => document.removeEventListener('pointerdown', closeFamilySelectOutside);
+  }, []);
 
   useEffect(() => {
     if (!db || !isAdmin) return;
@@ -206,15 +222,25 @@ export default function AdminPortal({ user, loading, isAdmin, claimLoading, clai
   };
   const clearAlerts = () => { setError(''); setMessage(''); setUploadFeedback(null); };
   const newProduct = () => {
+    if (!db) return;
     clearAlerts();
-    setDraft({ ...blankProduct });
+    setDraft({ ...blankProduct, id: doc(collection(db, 'products')).id });
+    setEditingProductId(null);
     setEditing(true);
     setSection('products');
   };
   const editProduct = (product: Fragrance) => {
     clearAlerts();
     const categories = getFragranceCategories(product);
-    setDraft({ ...product, id: product.id, category: categories[0], categories });
+    setDraft({
+      ...product,
+      id: product.id,
+      price: String(product.price),
+      stock: String(product.stock),
+      category: categories[0],
+      categories,
+    });
+    setEditingProductId(product.id);
     setEditing(true);
   };
   const toggleProductCategory = (category: Fragrance['category']) => {
@@ -248,9 +274,9 @@ export default function AdminPortal({ user, loading, isAdmin, claimLoading, clai
       setError('Your administrator session is unavailable. Sign in again before saving this product.');
       return;
     }
-    const id = draft.id || makeSlug(draft.name);
-    if (!/^[a-z0-9][a-z0-9-]{1,79}$/.test(id)) {
-      setError('Use a product name that creates a URL-friendly ID with at least two characters.');
+    const duplicate = findDuplicateProduct(products, draft, editingProductId ?? undefined);
+    if (duplicate) {
+      setError(`A similar product is already in your catalog: ${duplicate.name} · ${duplicate.brand}. Edit the existing product instead of adding it again.`);
       return;
     }
     const productType = getProductType(draft);
@@ -264,11 +290,13 @@ export default function AdminPortal({ user, loading, isAdmin, claimLoading, clai
         : 'Choose a valid product type and complete the product name and brand before saving.');
       return;
     }
-    if (!Number.isSafeInteger(Number(draft.price)) || Number(draft.price) < 0) {
+    const price = Number(draft.price);
+    if (!draft.price.trim() || !Number.isSafeInteger(price) || price < 0) {
       setError('Enter a valid product price in whole Ghana cedis.');
       return;
     }
-    if (!Number.isSafeInteger(Number(draft.stock)) || Number(draft.stock) < 0) {
+    const stock = Number(draft.stock);
+    if (!draft.stock.trim() || !Number.isSafeInteger(stock) || stock < 0) {
       setError('Enter a valid whole-number stock quantity.');
       return;
     }
@@ -284,7 +312,8 @@ export default function AdminPortal({ user, loading, isAdmin, claimLoading, clai
       const { id: _id, ...data } = draft;
       const categories = getFragranceCategories(data);
       if (!data.badge) delete data.badge;
-      await setDoc(doc(db, 'products', id), {
+      const productReference = doc(db, 'products', draft.id);
+      const productData = {
         ...data,
         productType,
         family: families.join(', '),
@@ -293,17 +322,29 @@ export default function AdminPortal({ user, loading, isAdmin, claimLoading, clai
         category: categories[0],
         name: data.name.trim(),
         brand: data.brand.trim(),
-        price: Math.round(Number(data.price)),
-        stock: Math.max(0, Math.round(Number(data.stock))),
+        price: Math.round(price),
+        stock: Math.max(0, Math.round(stock)),
         notes: Array.isArray(data.notes) ? data.notes : [],
         occasion: Array.isArray(data.occasion) ? data.occasion : [],
         visible: data.visible !== false,
         updatedAt: serverTimestamp(),
         updatedBy: user.uid,
-      });
+      };
+      if (editingProductId) {
+        await updateDoc(doc(db, 'products', editingProductId), productData);
+      } else {
+        await runTransaction(db, async (transaction) => {
+          const existingProduct = await transaction.get(productReference);
+          if (existingProduct.exists()) {
+            throw new Error('The generated Product ID is already in use. Close this form and start again to generate another ID.');
+          }
+          transaction.set(productReference, productData);
+        });
+      }
       setMessage('Product saved. Storefront updates are live.');
       setEditing(false);
       setDraft(blankProduct);
+      setEditingProductId(null);
     } catch (reason) {
       fail(reason, 'The product could not be saved. Check Firebase admin access and try again.');
     } finally {
@@ -701,8 +742,8 @@ export default function AdminPortal({ user, loading, isAdmin, claimLoading, clai
         <section className="admin-overview-quick-links"><span>STORE STATUS</span><b>{settings.heroTitle ? 'Storefront content published' : 'Storefront content needs attention'}</b><button className="text-button" onClick={() => setSection('storefront')}>Review storefront <ArrowRight size={14} /></button><button className="admin-sample-link" onClick={seedSamples} disabled={busy}>Import development sample products</button></section>
       </section>}
       {section === 'products' && <section className="admin-content"><div className="admin-section-heading"><div><h2>Product catalog</h2><p>Changes publish to the storefront as soon as they’re saved.</p></div>{!editing && <button className="primary-button" onClick={newProduct}><Plus size={16} /> Add product</button>}</div>
-        {editing ? <form className="admin-form admin-panel" noValidate onSubmit={saveProduct}><div className="admin-panel-heading"><h3>{draft.id ? 'Edit fragrance' : 'Add fragrance'}</h3><button type="button" className="icon-button" onClick={() => setEditing(false)} aria-label="Close product form"><X size={19} /></button></div>
-          <div className="admin-form-grid"><label className="form-label">Product name<input required value={draft.name} onChange={(e) => setDraft((current) => ({ ...current, name: e.target.value, id: current.id || makeSlug(e.target.value) }))} /></label><label className="form-label">Brand<input required value={draft.brand} onChange={(e) => setDraft((current) => ({ ...current, brand: e.target.value }))} /></label>
+        {editing ? <form className="admin-form admin-panel" noValidate onSubmit={saveProduct}><div className="admin-panel-heading"><h3>{editingProductId ? 'Edit fragrance' : 'Add fragrance'}</h3><button type="button" className="icon-button" onClick={() => setEditing(false)} aria-label="Close product form"><X size={19} /></button></div>
+          <div className="admin-form-grid"><label className="form-label">Product name<input required value={draft.name} onChange={(e) => setDraft((current) => ({ ...current, name: e.target.value }))} /></label><label className="form-label">Brand<input required value={draft.brand} onChange={(e) => setDraft((current) => ({ ...current, brand: e.target.value }))} /></label>
             <label className="form-label">Product type<select value={getProductType(draft)} onChange={(event) => {
               const productType = event.target.value as typeof productTypes[number];
               setDraft((current) => ({
@@ -716,11 +757,11 @@ export default function AdminPortal({ user, loading, isAdmin, claimLoading, clai
                 occasion: [],
               }));
             }}>{productTypes.map((productType) => <option key={productType} value={productType}>{productType}</option>)}</select></label>
-            <label className="form-label">Price (GH₵)<input required type="number" min="0" step="1" value={draft.price} onChange={(e) => setDraft((current) => ({ ...current, price: Number(e.target.value) }))} /></label><label className="form-label">Stock quantity<input required type="number" min="0" step="1" value={draft.stock} onChange={(e) => setDraft((current) => ({ ...current, stock: Number(e.target.value) }))} /></label>
+            <label className="form-label">Price (GH₵)<input required type="number" min="0" step="1" value={draft.price} onChange={(e) => setDraft((current) => ({ ...current, price: e.target.value }))} /></label><label className="form-label">Stock quantity<input required type="number" min="0" step="1" value={draft.stock} onChange={(e) => setDraft((current) => ({ ...current, stock: e.target.value }))} /></label>
             <fieldset className="admin-category-field"><legend>Categories <span>Select all that apply</span></legend><div className="admin-category-options">{fragranceCategories.map((category) => <label key={category}><input type="checkbox" checked={getFragranceCategories(draft).includes(category)} onChange={() => toggleProductCategory(category)} /><span>{category}</span></label>)}</div></fieldset>
-            {isPerfumeProduct(draft) && <><div className="form-label admin-family-field"><span>Fragrance family</span><details className="admin-family-select"><summary aria-label="Choose fragrance families"><span>{getFragranceFamilies(draft).join(', ') || 'Choose one or more families'}</span><ChevronDown size={15} /></summary><div className="admin-family-options">{fragranceFamilies.map((family) => <label key={family}><input type="checkbox" checked={getFragranceFamilies(draft).includes(family)} onChange={() => toggleProductFamily(family)} />{family}</label>)}</div></details><small>Select one or more families.</small></div>
+            {isPerfumeProduct(draft) && <><div className="form-label admin-family-field"><span>Fragrance family</span><details ref={familySelectRef} className="admin-family-select"><summary aria-label="Choose fragrance families"><span>{getFragranceFamilies(draft).join(', ') || 'Choose one or more families'}</span><ChevronDown size={15} /></summary><div className="admin-family-options">{fragranceFamilies.map((family) => <label key={family}><input type="checkbox" checked={getFragranceFamilies(draft).includes(family)} onChange={() => toggleProductFamily(family)} />{family}</label>)}</div></details><small>Select one or more families.</small></div>
             <label className="form-label">Concentration<input required value={draft.concentration} onChange={(e) => setDraft((current) => ({ ...current, concentration: e.target.value }))} /></label></>}
-            <label className="form-label">Collection badge<select value={draft.badge || ''} onChange={(e) => setDraft((current) => ({ ...current, badge: e.target.value || undefined }))}><option value="">No badge</option><option>BEST SELLER</option><option>TRENDING</option><option>NEW ARRIVAL</option><option>ICONIC</option></select></label><label className="form-label">Product ID<input required pattern="[a-z0-9][a-z0-9-]{1,79}" value={draft.id} onChange={(e) => setDraft((current) => ({ ...current, id: makeSlug(e.target.value) }))} /></label>
+            <label className="form-label">Collection badge<select value={draft.badge || ''} onChange={(e) => setDraft((current) => ({ ...current, badge: e.target.value || undefined }))}><option value="">No badge</option><option>BEST SELLER</option><option>TRENDING</option><option>NEW ARRIVAL</option><option>ICONIC</option></select></label><label className="form-label">Product ID<input readOnly value={draft.id} /></label>
             <label className="form-label admin-span-two">Main product image URL<input required type="url" value={draft.image} onChange={(e) => setDraft((current) => ({ ...current, image: e.target.value }))} /></label>
             <label className="admin-upload-button"><ImagePlus size={17} />{uploadTarget === 'product' ? `Uploading… ${uploadProgress}%` : 'Upload product image (max 5 MB)'}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => { void uploadImage(e.currentTarget.files?.[0], 'product'); e.currentTarget.value = ''; }} disabled={uploading} /></label>
             {uploadFeedback && <p className={`admin-upload-feedback ${uploadFeedback.type}`} role={uploadFeedback.type === 'error' ? 'alert' : 'status'}>{uploadFeedback.text}</p>}
