@@ -12,7 +12,7 @@ import { orderApi } from './order-api';
 import { filterOrdersByDateRange, formatOrderDateTime, formatOrderDay, formatOrderId, groupOrdersByDay, isFulfillmentAttended, localDateInputValue, searchOrders } from './order-management';
 import { getAdminOverviewMetrics, getRecentRevenue, revenueBarHeight } from './admin-overview';
 import { LoadedImage } from './LoadedImage';
-import { findDuplicateProduct, fragranceCategories, fragranceFamilies, getFragranceCategories, getFragranceFamilies, getProductType, isPerfumeProduct, money, productTypes, products as sampleProducts, type Fragrance, type FragranceFamily } from './catalog';
+import { findDuplicateProduct, fragranceCategories, fragranceFamilies, generateProductId, getFragranceCategories, getFragranceFamilies, getProductType, isPerfumeProduct, money, productTypes, products as sampleProducts, type Fragrance, type FragranceFamily } from './catalog';
 import { cacheStorefrontSettings, defaultCollectionHeroSettings, defaultCollectionSettings, defaultFinderSettings, defaultHeroSettings, type StorefrontSettings } from './storefront-data';
 
 type AdminSection = 'overview' | 'products' | 'orders' | 'users' | 'discount-sales' | 'website-images' | 'storefront' | 'feedback';
@@ -224,7 +224,7 @@ export default function AdminPortal({ user, loading, isAdmin, claimLoading, clai
   const newProduct = () => {
     if (!db) return;
     clearAlerts();
-    setDraft({ ...blankProduct, id: doc(collection(db, 'products')).id });
+    setDraft({ ...blankProduct, id: generateProductId() });
     setEditingProductId(null);
     setEditing(true);
     setSection('products');

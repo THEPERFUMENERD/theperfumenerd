@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { findDuplicateProduct, getFragranceCategories, getFragranceFamilies, getProductType, isPerfumeProduct, optimizedCloudinaryImage, optimizedProductImage } from '../src/catalog.ts';
+import { findDuplicateProduct, generateProductId, getFragranceCategories, getFragranceFamilies, getProductType, isPerfumeProduct, optimizedCloudinaryImage, optimizedProductImage } from '../src/catalog.ts';
 
 test('legacy fragrances retain their single category', () => {
   assert.deepEqual(getFragranceCategories({ category: 'Men' }), ['Men']);
@@ -50,6 +50,10 @@ test('duplicate products match case and punctuation differences but allow a diff
     findDuplicateProduct(existing, { name: 'Good Girl', brand: 'Carolina Herrera' }, 'good-girl'),
     undefined,
   );
+});
+
+test('generated product IDs are five uppercase letters or digits', () => {
+  assert.match(generateProductId(), /^[A-Z0-9]{5}$/);
 });
 
 test('Cloudinary product images request responsive automatic format and compression', () => {

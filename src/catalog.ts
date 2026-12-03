@@ -27,6 +27,22 @@ export type Fragrance = {
   stock: number;
 };
 
+const productIdCharacters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+
+export const generateProductId = () => {
+  const id = [];
+  const randomValues = new Uint8Array(8);
+  while (id.length < 5) {
+    globalThis.crypto.getRandomValues(randomValues);
+    for (const value of randomValues) {
+      if (value >= 252) continue;
+      id.push(productIdCharacters[value % productIdCharacters.length]);
+      if (id.length === 5) break;
+    }
+  }
+  return id.join('');
+};
+
 const normalizeProductIdentity = (value: string) => value
   .normalize('NFKD')
   .replace(/[\u0300-\u036f]/g, '')
