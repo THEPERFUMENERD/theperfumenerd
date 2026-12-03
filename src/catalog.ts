@@ -27,6 +27,27 @@ export type Fragrance = {
   stock: number;
 };
 
+const normalizeProductIdentity = (value: string) => value
+  .normalize('NFKD')
+  .replace(/[\u0300-\u036f]/g, '')
+  .toLowerCase()
+  .replace(/[^a-z0-9]+/g, ' ')
+  .trim();
+
+export const findDuplicateProduct = (
+  products: readonly Pick<Fragrance, 'id' | 'name' | 'brand'>[],
+  candidate: Pick<Fragrance, 'name' | 'brand'>,
+  excludeId?: string,
+) => {
+  const name = normalizeProductIdentity(candidate.name);
+  const brand = normalizeProductIdentity(candidate.brand);
+  if (!name || !brand) return undefined;
+  return products.find((product) =>
+    product.id !== excludeId
+    && normalizeProductIdentity(product.name) === name
+    && normalizeProductIdentity(product.brand) === brand);
+};
+
 export const getProductType = (product: Pick<Fragrance, 'productType'>): ProductType =>
   productTypes.includes(product.productType as ProductType) ? product.productType as ProductType : 'Perfume';
 

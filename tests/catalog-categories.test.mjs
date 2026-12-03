@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getFragranceCategories, getFragranceFamilies, getProductType, isPerfumeProduct, optimizedCloudinaryImage, optimizedProductImage } from '../src/catalog.ts';
+import { findDuplicateProduct, getFragranceCategories, getFragranceFamilies, getProductType, isPerfumeProduct, optimizedCloudinaryImage, optimizedProductImage } from '../src/catalog.ts';
 
 test('legacy fragrances retain their single category', () => {
   assert.deepEqual(getFragranceCategories({ category: 'Men' }), ['Men']);
@@ -34,6 +34,22 @@ test('legacy products remain perfumes and new product types are returned consist
   assert.equal(getProductType({ productType: 'Air Freshener' }), 'Air Freshener');
   assert.equal(isPerfumeProduct({ productType: 'Body Splash' }), false);
   assert.equal(getProductType({ productType: 'unknown' }), 'Perfume');
+});
+
+test('duplicate products match case and punctuation differences but allow a different brand', () => {
+  const existing = [{ id: 'good-girl', name: 'Good Girl', brand: 'Carolina Herrera' }];
+  assert.equal(
+    findDuplicateProduct(existing, { name: 'GOOD-GIRL', brand: 'CAROLINA HERRERA' }),
+    existing[0],
+  );
+  assert.equal(
+    findDuplicateProduct(existing, { name: 'Good Girl', brand: 'Another Brand' }),
+    undefined,
+  );
+  assert.equal(
+    findDuplicateProduct(existing, { name: 'Good Girl', brand: 'Carolina Herrera' }, 'good-girl'),
+    undefined,
+  );
 });
 
 test('Cloudinary product images request responsive automatic format and compression', () => {
