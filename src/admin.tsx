@@ -1,8 +1,8 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
   collection, deleteDoc, doc, limit, onSnapshot, orderBy, query,
-  runTransaction, serverTimestamp, setDoc, updateDoc,
+  runTransaction, serverTimestamp, setDoc, updateDoc, type Timestamp,
 } from 'firebase/firestore';
 import { ArrowDownToLine, ArrowLeft, ArrowRight, Banknote, CalendarDays, Check, ChevronDown, ClipboardList, Clock3, Image as ImageIcon, ImagePlus, LayoutDashboard, MessageSquare, Package, PackageX, Percent, Plus, Printer, Save, Search, Settings, ShoppingBag, ShoppingCart, Trash2, TrendingUp, Truck, Users, X } from 'lucide-react';
 import type { User } from 'firebase/auth';
@@ -11,6 +11,7 @@ import { auth, db, isFirebaseConfigured } from './firebase';
 import { orderApi } from './order-api';
 import { filterOrdersByDateRange, formatOrderDateTime, formatOrderDay, formatOrderId, groupOrdersByDay, isFulfillmentAttended, localDateInputValue, searchOrders } from './order-management';
 import { getAdminOverviewMetrics, getRecentRevenue, revenueBarHeight } from './admin-overview';
+import { sortProductsNewestFirst } from './admin-products';
 import { LoadedImage } from './LoadedImage';
 import { findDuplicateProduct, fragranceCategories, fragranceFamilies, generateProductId, getFragranceCategories, getFragranceFamilies, getProductType, isPerfumeProduct, money, productTypes, products as sampleProducts, type Fragrance, type FragranceFamily } from './catalog';
 import { cacheStorefrontSettings, defaultCollectionHeroSettings, defaultCollectionSettings, defaultFinderSettings, defaultHeroSettings, type StorefrontSettings } from './storefront-data';
@@ -19,6 +20,7 @@ type AdminSection = 'overview' | 'products' | 'orders' | 'users' | 'discount-sal
 type ImageUploadTarget = 'hero' | 'collectionHero' | 'collectionMen' | 'collectionWomen' | 'collectionUnisex' | 'finder';
 type UploadTarget = 'product' | ImageUploadTarget;
 type FeedbackItem = { id: string; message: string; name?: string; email?: string; status: string; createdAt?: { toDate: () => Date } };
+type AdminProduct = Fragrance & { createdAt?: Timestamp; updatedAt?: Timestamp };
 type ProductDraft = Omit<Fragrance, 'id' | 'price' | 'stock'> & {
   id: string;
   price: string;
@@ -68,7 +70,7 @@ export default function AdminPortal({ user, loading, isAdmin, claimLoading, clai
   onSignIn: () => void;
 }) {
   const [section, setSection] = useState<AdminSection>('overview');
-  const [products, setProducts] = useState<Fragrance[]>([]);
+  const [products, setProducts] = useState<AdminProduct[]>([]);
   const [settings, setSettings] = useState<StorefrontSettings>({});
   const [feedback, setFeedback] = useState<FeedbackItem[]>([]);
   const [orders, setOrders] = useState<AdminOrder[]>([]);
@@ -80,6 +82,8 @@ export default function AdminPortal({ user, loading, isAdmin, claimLoading, clai
   const [draft, setDraft] = useState<ProductDraft>(blankProduct);
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
+  const [savingPriceId, setSavingPriceId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [orderSearch, setOrderSearch] = useState('');
   const [printDialogOpen, setPrintDialogOpen] = useState(false);
@@ -101,6 +105,7 @@ export default function AdminPortal({ user, loading, isAdmin, claimLoading, clai
   const [settingsDraft, setSettingsDraft] = useState<StorefrontSettings>({});
   const uploadRequest = useRef<XMLHttpRequest | null>(null);
   const familySelectRef = useRef<HTMLDetailsElement>(null);
+  const productListScrollTop = useRef<number | null>(null);
 
   useEffect(() => () => { uploadRequest.current?.abort(); }, []);
 
@@ -117,7 +122,7 @@ export default function AdminPortal({ user, loading, isAdmin, claimLoading, clai
   useEffect(() => {
     if (!db || !isAdmin) return;
     const stopProducts = onSnapshot(collection(db, 'products'), (snapshot) => {
-      setProducts(snapshot.docs.map((entry) => ({ id: entry.id, ...entry.data() }) as Fragrance));
+      setProducts(snapshot.docs.map((entry) => ({ id: entry.id, ...entry.data() }) as AdminProduct));
     }, (reason) => {
       console.error('Admin product listener failed.', reason);
       setError('Could not load products. Confirm your admin access and Firestore rules.');
@@ -153,6 +158,12 @@ export default function AdminPortal({ user, loading, isAdmin, claimLoading, clai
     });
     return () => { stopProducts(); stopSettings(); stopFeedback(); stopOrders(); stopSales(); };
   }, [isAdmin]);
+
+  useLayoutEffect(() => {
+    if (editing || productListScrollTop.current === null) return;
+    window.scrollTo(0, productListScrollTop.current);
+    productListScrollTop.current = null;
+  }, [editing]);
 
   useEffect(() => {
     if (section !== 'users' || !isAdmin) return;
@@ -197,8 +208,8 @@ export default function AdminPortal({ user, loading, isAdmin, claimLoading, clai
     return () => { active = false; };
   }, [section, isAdmin, totalUsers]);
 
-  const visibleProducts = useMemo(() => products.filter((item) =>
-    `${item.name} ${item.brand}`.toLowerCase().includes(search.toLowerCase())), [products, search]);
+  const visibleProducts = useMemo(() => sortProductsNewestFirst(products.filter((item) =>
+    `${item.name} ${item.brand}`.toLowerCase().includes(search.toLowerCase()))), [products, search]);
   const filteredOrders = useMemo(() => searchOrders(orders, orderSearch), [orders, orderSearch]);
   const groupedOrders = useMemo(() => groupOrdersByDay(filteredOrders), [filteredOrders]);
   const selectedPrintOrders = useMemo(
@@ -231,6 +242,7 @@ export default function AdminPortal({ user, loading, isAdmin, claimLoading, clai
   };
   const editProduct = (product: Fragrance) => {
     clearAlerts();
+    productListScrollTop.current = window.scrollY;
     const categories = getFragranceCategories(product);
     setDraft({
       ...product,
@@ -313,6 +325,9 @@ export default function AdminPortal({ user, loading, isAdmin, claimLoading, clai
       const categories = getFragranceCategories(data);
       if (!data.badge) delete data.badge;
       const productReference = doc(db, 'products', draft.id);
+      const existingProduct = editingProductId
+        ? products.find((product) => product.id === editingProductId)
+        : undefined;
       const productData = {
         ...data,
         productType,
@@ -327,6 +342,7 @@ export default function AdminPortal({ user, loading, isAdmin, claimLoading, clai
         notes: Array.isArray(data.notes) ? data.notes : [],
         occasion: Array.isArray(data.occasion) ? data.occasion : [],
         visible: data.visible !== false,
+        createdAt: existingProduct?.createdAt ?? existingProduct?.updatedAt ?? serverTimestamp(),
         updatedAt: serverTimestamp(),
         updatedBy: user.uid,
       };
@@ -349,6 +365,39 @@ export default function AdminPortal({ user, loading, isAdmin, claimLoading, clai
       fail(reason, 'The product could not be saved. Check Firebase admin access and try again.');
     } finally {
       setBusy(false);
+    }
+  };
+  const saveProductPrice = async (event: FormEvent<HTMLFormElement>, product: AdminProduct) => {
+    event.preventDefault();
+    if (!db || !user) {
+      setError('Your administrator session is unavailable. Sign in again before saving this price.');
+      return;
+    }
+    const rawPrice = priceDrafts[product.id] ?? String(product.price);
+    const price = Number(rawPrice);
+    if (!rawPrice.trim() || !Number.isSafeInteger(price) || price < 0) {
+      setError('Enter a valid product price in whole Ghana cedis.');
+      return;
+    }
+    if (price === product.price) {
+      setPriceDrafts((current) => { const next = { ...current }; delete next[product.id]; return next; });
+      return;
+    }
+    clearAlerts();
+    setSavingPriceId(product.id);
+    try {
+      await updateDoc(doc(db, 'products', product.id), {
+        price,
+        createdAt: product.createdAt ?? product.updatedAt ?? serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        updatedBy: user.uid,
+      });
+      setPriceDrafts((current) => { const next = { ...current }; delete next[product.id]; return next; });
+      setMessage(`${product.name} price updated.`);
+    } catch (reason) {
+      fail(reason, 'The product price could not be updated. Check Firebase admin access and try again.');
+    } finally {
+      setSavingPriceId(null);
     }
   };
   const removeProduct = async (product: Fragrance) => {
@@ -770,7 +819,11 @@ export default function AdminPortal({ user, loading, isAdmin, claimLoading, clai
             <label className="admin-checkbox"><input type="checkbox" checked={draft.visible !== false} onChange={(e) => setDraft((current) => ({ ...current, visible: e.target.checked }))} /> Show this product in the storefront</label>
           </div><div className="admin-form-actions"><button type="button" className="outline-button" onClick={() => setEditing(false)}>Cancel</button><button type="submit" className="primary-button" disabled={busy || uploading}><Save size={15} />{busy ? 'Saving…' : 'Save product'}</button></div>
         </form> : <div className="admin-panel"><div className="admin-list-toolbar"><label className="admin-search"><Search size={16} /><input placeholder="Search products or brands" value={search} onChange={(e) => setSearch(e.target.value)} /></label><span>{visibleProducts.length} products</span></div>
-          <div className="admin-product-list">{visibleProducts.map((product) => <article className="admin-product-row" key={product.id}><img src={product.image} alt="" /><div className="admin-product-info"><strong>{product.name}</strong><span>{product.brand} · {getFragranceCategories(product).join(', ')}{!isPerfumeProduct(product) ? ` · ${getProductType(product)}` : ''}</span><small>{product.stock > 0 ? `${product.stock} in stock` : 'Out of stock'}</small></div><b>{money(product.price)}</b><span className={`visibility-pill ${(product as Fragrance & { visible?: boolean }).visible === false ? 'hidden' : ''}`}>{(product as Fragrance & { visible?: boolean }).visible === false ? 'Hidden' : 'Live'}</span><button className="outline-button admin-edit-button" onClick={() => editProduct(product)}>Edit</button><button className="icon-button admin-delete-button" onClick={() => void removeProduct(product)} aria-label={`Delete ${product.name}`}><Trash2 size={16} /></button></article>)}{visibleProducts.length === 0 && <p className="admin-empty-note">No matching products. Add a fragrance or import development samples.</p>}</div></div>}
+          <div className="admin-product-list">{visibleProducts.map((product) => {
+            const priceValue = priceDrafts[product.id] ?? String(product.price);
+            const priceChanged = priceValue !== String(product.price);
+            return <article className="admin-product-row" key={product.id}><img src={product.image} alt="" /><div className="admin-product-info"><strong>{product.name}</strong><span>{product.brand} · {getFragranceCategories(product).join(', ')}{!isPerfumeProduct(product) ? ` · ${getProductType(product)}` : ''}</span><small>{product.stock > 0 ? `${product.stock} in stock` : 'Out of stock'}</small></div><form className="admin-price-editor" onSubmit={(event) => void saveProductPrice(event, product)}><span>GH₵</span><input aria-label={`Price for ${product.name}`} type="number" min="0" step="1" value={priceValue} onChange={(event) => setPriceDrafts((current) => ({ ...current, [product.id]: event.target.value }))} /><button className="icon-button admin-price-save" type="submit" aria-label={`Save price for ${product.name}`} title="Save price" disabled={!priceChanged || savingPriceId === product.id}>{savingPriceId === product.id ? <span className="admin-price-saving" aria-hidden="true" /> : <Save size={14} />}</button></form><span className={`visibility-pill ${(product as Fragrance & { visible?: boolean }).visible === false ? 'hidden' : ''}`}>{(product as Fragrance & { visible?: boolean }).visible === false ? 'Hidden' : 'Live'}</span><button className="outline-button admin-edit-button" onClick={() => editProduct(product)}>Edit</button><button className="icon-button admin-delete-button" onClick={() => void removeProduct(product)} aria-label={`Delete ${product.name}`}><Trash2 size={16} /></button></article>;
+          })}{visibleProducts.length === 0 && <p className="admin-empty-note">No matching products. Add a fragrance or import development samples.</p>}</div></div>}
       </section>}
       {section === 'orders' && <section className="admin-content admin-orders-content"><div className="admin-section-heading"><div><h2>Customer orders</h2><p>Payment-confirmed orders and delivery details, updating live.</p></div><span className="feedback-count">{orders.length} total</span></div>
         <div className="admin-order-toolbar">
