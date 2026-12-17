@@ -28,6 +28,8 @@ services:
         sync: false
       - key: MNOTIFY_SENDER_ID
         value: PerfumeNerd
+      - key: ADMIN_ORDER_SMS_PHONE
+        value: 0554757454
       - key: RESEND_API_KEY
         sync: false
       - key: VERIFICATION_EMAIL_FROM

@@ -199,6 +199,11 @@ async function getOrderSmsPhone(userId, checkoutPhone) {
 }
 
 async function getAdministratorSmsPhone() {
+  const configuredPhone = process.env.ADMIN_ORDER_SMS_PHONE;
+  if (typeof configuredPhone === 'string' && configuredPhone.trim()) {
+    return normalizeSmsRecipient(configuredPhone);
+  }
+
   const account = await getAdminAuth().getUserByEmail(ADMIN_EMAIL);
   if (account.emailVerified !== true || account.email?.toLowerCase() !== ADMIN_EMAIL) {
     throw new Error('The administrator account is not verified.');
