@@ -307,7 +307,7 @@ function App() {
   const submitContact = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!db) {
-      setContactError('The contact form is unavailable right now. Please email perfumenerd6@gmail.com.');
+      setContactError('The contact form is unavailable right now. Please email theperfumenerdgh@gmail.com.');
       return;
     }
     setContactError('');
@@ -865,7 +865,7 @@ function FaqPage() {
   return <article className="content-page info-page policy-page">
     <header className="info-page-heading"><div className="eyebrow">HELPFUL ANSWERS</div><h1>Frequently Asked Questions</h1><p>Quick answers about shopping with The Perfume Nerd. If you need a hand, our team is happy to help.</p></header>
     <div className="faq-list">{questions.map(({ question, answer }) => <details className="faq-item" key={question}><summary>{question}</summary><p>{answer}</p></details>)}</div>
-    <p className="policy-contact">Still have a question? <a href="mailto:perfumenerd6@gmail.com">Email perfumenerd6@gmail.com</a> or call <a href="tel:+233554757454">+233 (0) 554757454</a>.</p>
+    <p className="policy-contact">Still have a question? <a href="mailto:theperfumenerdgh@gmail.com">Email theperfumenerdgh@gmail.com</a> or call <a href="tel:+233554757454">+233 (0) 554757454</a>.</p>
   </article>;
 }
 
@@ -902,7 +902,7 @@ function TermsPage() {
     <section className="policy-section"><h2>Orders and payment</h2><p>Please check your order details before submitting it. Payment is processed through the payment provider shown at checkout. An order confirmation or payment receipt does not change any rights you have under applicable law.</p></section>
     <section className="policy-section"><h2>Delivery, returns and support</h2><p>Delivery and pickup arrangements, including any applicable fees and timing, are confirmed for each order. Please review our <a href="/delivery">Delivery &amp; Returns</a> policy for information about issues, returns and exchanges.</p></section>
     <section className="policy-section"><h2>Using this website</h2><p>Please use the storefront lawfully and provide accurate information when placing an order or contacting us. We may update product information, these terms or site features as needed. Changes apply when published on this page.</p></section>
-    <p className="policy-contact">Questions about these terms? Contact <a href="mailto:perfumenerd6@gmail.com">perfumenerd6@gmail.com</a>.</p>
+    <p className="policy-contact">Questions about these terms? Contact <a href="mailto:theperfumenerdgh@gmail.com">theperfumenerdgh@gmail.com</a>.</p>
   </article>;
 }
 
@@ -913,7 +913,7 @@ function PrivacyPage() {
     <section className="policy-section"><h2>How information is used</h2><p>We use this information to process and fulfil orders, support your account, respond to questions, handle feedback and maintain the security and operation of the storefront.</p></section>
     <section className="policy-section"><h2>Service providers and payments</h2><p>We use service providers to operate parts of the storefront, including account and order services. Payments are handled by the payment provider presented during checkout; payment information is subject to that provider’s terms and privacy practices. We do not publish customer feedback as reviews without permission.</p></section>
     <section className="policy-section"><h2>Local storage and your choices</h2><p>This storefront stores your shopping bag and wishlist in your browser so they remain available when you return. You can clear this information using your browser settings. You can contact us to ask about personal information associated with your account or an order.</p></section>
-    <section className="policy-section"><h2>Contact</h2><p>For privacy questions or requests, email <a href="mailto:perfumenerd6@gmail.com">perfumenerd6@gmail.com</a>. We may update this policy when our practices or requirements change.</p></section>
+    <section className="policy-section"><h2>Contact</h2><p>For privacy questions or requests, email <a href="mailto:theperfumenerdgh@gmail.com">theperfumenerdgh@gmail.com</a>. We may update this policy when our practices or requirements change.</p></section>
   </article>;
 }
 
@@ -924,7 +924,7 @@ function DeliveryPage() {
     <section className="policy-section"><h2>Receiving your order</h2><p>Please provide accurate contact and delivery details and make sure someone is available to receive the order at the agreed time. If your details or availability change, contact us as soon as possible.</p></section>
     <section className="policy-section"><h2>Damaged, incorrect or missing items</h2><p>Check your order when it arrives. If something is damaged, incorrect or missing, contact us promptly with your order ID and details of the issue. Keep the product and packaging while we review it and agree on the next steps.</p></section>
     <section className="policy-section"><h2>Returns and exchanges</h2><p>Contact us before sending an item back so we can review the circumstances and confirm eligibility and instructions. Please keep the item unused and in its original packaging while we assess your request. Any resolution will be discussed with you and handled in line with applicable consumer law. Do not send a return without first contacting our team.</p></section>
-    <p className="policy-contact">For delivery or return help, email <a href="mailto:perfumenerd6@gmail.com">perfumenerd6@gmail.com</a> or call <a href="tel:+233554757454">+233 (0) 554757454</a>.</p>
+    <p className="policy-contact">For delivery or return help, email <a href="mailto:theperfumenerdgh@gmail.com">theperfumenerdgh@gmail.com</a> or call <a href="tel:+233554757454">+233 (0) 554757454</a>.</p>
   </article>;
 }
 
@@ -937,7 +937,7 @@ function ContactPage({ form, onChange, sending, error, onSubmit }: ContactPagePr
     </header>
     <div className="contact-details-grid">
       <article className="contact-card"><span className="contact-card-icon"><Phone size={19} /></span><span className="eyebrow">CALL US</span><a href="tel:+233554757454">+233 (0) 554757454</a><p>Mon–Sat · 8:00 AM–8:00 PM</p><a className="contact-action" href="tel:+233554757454">Call now <ArrowRight size={14} /></a></article>
-      <article className="contact-card"><span className="contact-card-icon"><Mail size={19} /></span><span className="eyebrow">EMAIL US</span><a href="mailto:perfumenerdgh@gmail.com">perfumenerd6@gmail.com</a><p>We reply within 24 hours.</p><a className="contact-action" href="mailto:perfumenerdgh@gmail.com">Send email <ArrowRight size={14} /></a></article>
+      <article className="contact-card"><span className="contact-card-icon"><Mail size={19} /></span><span className="eyebrow">EMAIL US</span><a href="mailto:theperfumenerdgh@gmail.com">theperfumenerdgh@gmail.com</a><p>We reply within 24 hours.</p><a className="contact-action" href="mailto:theperfumenerdgh@gmail.com">Send email <ArrowRight size={14} /></a></article>
       <article className="contact-card"><span className="contact-card-icon"><MapPin size={19} /></span><span className="eyebrow">VISIT US</span><strong>Spintex, Accra</strong><p>Adjacent to Pizzaman Chickenman.</p><a className="contact-action" href="https://maps.google.com/?q=5.632300979777558,-0.09979222271003226" target="_blank" rel="noopener noreferrer">Get directions <ArrowRight size={14} /></a></article>
       <WhatsAppCard />
     </div>
@@ -955,7 +955,7 @@ function SupportPage({ form, onChange, sending, error, onSubmit }: ContactPagePr
     </header>
     <div className="contact-details-grid support-details-grid">
       <article className="contact-card"><span className="contact-card-icon"><Phone size={19} /></span><span className="eyebrow">CALL US</span><a href="tel:+233554757454">+233 (0) 554757454</a><p>Mon–Sat · 8:00 AM–8:00 PM</p><a className="contact-action" href="tel:+233554757454">Call now <ArrowRight size={14} /></a></article>
-      <article className="contact-card"><span className="contact-card-icon"><Mail size={19} /></span><span className="eyebrow">EMAIL US</span><a href="mailto:perfumenerdgh@gmail.com">perfumenerd6@gmail.com</a><p>We reply within 24 hours.</p><a className="contact-action" href="mailto:perfumenerdgh@gmail.com">Send email <ArrowRight size={14} /></a></article>
+      <article className="contact-card"><span className="contact-card-icon"><Mail size={19} /></span><span className="eyebrow">EMAIL US</span><a href="mailto:theperfumenerdgh@gmail.com">theperfumenerdgh@gmail.com</a><p>We reply within 24 hours.</p><a className="contact-action" href="mailto:theperfumenerdgh@gmail.com">Send email <ArrowRight size={14} /></a></article>
       <WhatsAppCard />
     </div>
     <MessageForm form={form} onChange={onChange} sending={sending} error={error} onSubmit={onSubmit} />
