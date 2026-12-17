@@ -937,7 +937,7 @@ function ContactPage({ form, onChange, sending, error, onSubmit }: ContactPagePr
     </header>
     <div className="contact-details-grid">
       <article className="contact-card"><span className="contact-card-icon"><Phone size={19} /></span><span className="eyebrow">CALL US</span><a href="tel:+233554757454">+233 (0) 554757454</a><p>Mon–Sat · 8:00 AM–8:00 PM</p><a className="contact-action" href="tel:+233554757454">Call now <ArrowRight size={14} /></a></article>
-      <article className="contact-card"><span className="contact-card-icon"><Mail size={19} /></span><span className="eyebrow">EMAIL US</span><a href="mailto:perfumenerd6@gmail.com">perfumenerd6@gmail.com</a><p>We reply within 24 hours.</p><a className="contact-action" href="mailto:perfumenerd6@gmail.com">Send email <ArrowRight size={14} /></a></article>
+      <article className="contact-card"><span className="contact-card-icon"><Mail size={19} /></span><span className="eyebrow">EMAIL US</span><a href="mailto:perfumenerdgh@gmail.com">perfumenerd6@gmail.com</a><p>We reply within 24 hours.</p><a className="contact-action" href="mailto:perfumenerdgh@gmail.com">Send email <ArrowRight size={14} /></a></article>
       <article className="contact-card"><span className="contact-card-icon"><MapPin size={19} /></span><span className="eyebrow">VISIT US</span><strong>Spintex, Accra</strong><p>Adjacent to Pizzaman Chickenman.</p><a className="contact-action" href="https://maps.google.com/?q=5.632300979777558,-0.09979222271003226" target="_blank" rel="noopener noreferrer">Get directions <ArrowRight size={14} /></a></article>
       <WhatsAppCard />
     </div>
@@ -955,7 +955,7 @@ function SupportPage({ form, onChange, sending, error, onSubmit }: ContactPagePr
     </header>
     <div className="contact-details-grid support-details-grid">
       <article className="contact-card"><span className="contact-card-icon"><Phone size={19} /></span><span className="eyebrow">CALL US</span><a href="tel:+233554757454">+233 (0) 554757454</a><p>Mon–Sat · 8:00 AM–8:00 PM</p><a className="contact-action" href="tel:+233554757454">Call now <ArrowRight size={14} /></a></article>
-      <article className="contact-card"><span className="contact-card-icon"><Mail size={19} /></span><span className="eyebrow">EMAIL US</span><a href="mailto:perfumenerd6@gmail.com">perfumenerd6@gmail.com</a><p>We reply within 24 hours.</p><a className="contact-action" href="mailto:perfumenerd6@gmail.com">Send email <ArrowRight size={14} /></a></article>
+      <article className="contact-card"><span className="contact-card-icon"><Mail size={19} /></span><span className="eyebrow">EMAIL US</span><a href="mailto:perfumenerdgh@gmail.com">perfumenerd6@gmail.com</a><p>We reply within 24 hours.</p><a className="contact-action" href="mailto:perfumenerdgh@gmail.com">Send email <ArrowRight size={14} /></a></article>
       <WhatsAppCard />
     </div>
     <MessageForm form={form} onChange={onChange} sending={sending} error={error} onSubmit={onSubmit} />
