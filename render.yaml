@@ -28,6 +28,10 @@ services:
         sync: false
       - key: MNOTIFY_SENDER_ID
         value: PerfumeNerd
+      - key: RESEND_API_KEY
+        sync: false
+      - key: VERIFICATION_EMAIL_FROM
+        sync: false
       - key: PUBLIC_STORE_URL
         value: https://www.theperfumenerd.com
       - key: ALLOWED_ORIGINS

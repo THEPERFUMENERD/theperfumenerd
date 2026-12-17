@@ -1,6 +1,6 @@
 import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
-  ArrowLeft, ArrowRight, Check, ChevronRight, Heart, House, Mail,
+  ArrowLeft, ArrowRight, Check, ChevronRight, Eye, EyeOff, Heart, House, Mail,
   MapPin, Menu, MessageCircle, Minus, Phone, Plus, Search, ShoppingBag,
   SlidersHorizontal, X,
 } from 'lucide-react';
@@ -14,7 +14,6 @@ import {
   createUserWithEmailAndPassword,
   GoogleAuthProvider,
   onAuthStateChanged,
-  sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
@@ -1040,6 +1039,7 @@ function AccountPage({ onNavigate, user, loading, authError, authRevision, onAut
   const [signupPhone, setSignupPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -1105,10 +1105,18 @@ function AccountPage({ onNavigate, user, loading, authError, authRevision, onAut
       } else if (mode === 'sign-up') {
         const credential = await createUserWithEmailAndPassword(auth, email.trim(), password);
         hasPendingVerification.current = true;
-        await sendEmailVerification(credential.user, { url: `${window.location.origin}/account?verified=1` });
         const accountName = name.trim();
         const phoneNumber = signupPhone.trim();
         let accountMessage = 'Your verification email has been sent. Check your inbox and spam folder.';
+        try {
+          const result = await orderApi<{ sent: boolean; status?: string }>('/api/account/verification-email', {});
+          if (!result.sent && result.status === 'already_verified') {
+            accountMessage = 'Your email is already verified. You can continue using your account.';
+          }
+        } catch (verificationError) {
+          console.error('The account was created, but the verification email could not be sent.', verificationError);
+          accountMessage = 'Your account was created, but we could not send the verification email. Use “Resend verification” from your account to try again.';
+        }
         let profileSaved = false;
         try {
           await updateProfile(credential.user, { displayName: accountName });
@@ -1165,10 +1173,13 @@ function AccountPage({ onNavigate, user, loading, authError, authRevision, onAut
     begin();
     try {
       hasPendingVerification.current = true;
-      await sendEmailVerification(user, { url: `${window.location.origin}/account?verified=1` });
-      setMessage('A new verification email has been sent.');
+      const result = await orderApi<{ sent: boolean; status?: string }>('/api/account/verification-email', {});
+      setMessage(result.status === 'already_verified'
+        ? 'Your email is already verified.'
+        : 'A new verification email has been sent.');
     } catch (reason) {
-      showError(reason);
+      console.error('Could not resend the account verification email.', reason);
+      setError('We could not resend your verification email. Please try again later or contact support.');
     } finally {
       end();
     }
@@ -1234,7 +1245,7 @@ function AccountPage({ onNavigate, user, loading, authError, authRevision, onAut
                 <label className="form-label">Phone number<input type="tel" autoComplete="tel" minLength={7} maxLength={32} placeholder="+233 24 123 4567" value={signupPhone} onChange={(event) => setSignupPhone(event.target.value)} required /></label>
               </>}
               <label className="form-label">Email address<input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
-              {mode !== 'reset' && <label className="form-label">Password<input type="password" autoComplete={mode === 'sign-up' ? 'new-password' : 'current-password'} minLength={6} value={password} onChange={(event) => setPassword(event.target.value)} required /></label>}
+              {mode !== 'reset' && <label className="form-label">Password<span className="password-field"><input type={passwordVisible ? 'text' : 'password'} autoComplete={mode === 'sign-up' ? 'new-password' : 'current-password'} minLength={6} value={password} onChange={(event) => setPassword(event.target.value)} required /><button className="password-visibility-toggle" type="button" aria-label={passwordVisible ? 'Hide password' : 'Show password'} aria-pressed={passwordVisible} onClick={() => setPasswordVisible((visible) => !visible)}>{passwordVisible ? <EyeOff size={17} /> : <Eye size={17} />}</button></span></label>}
               {error && <p className="auth-error" role="alert">{error}</p>}
               {message && <p className="auth-message" role="status">{message}</p>}
               <button className="primary-button full-button auth-submit" type="submit" disabled={busy}>{busy ? 'Please wait…' : mode === 'reset' ? 'Send reset link' : mode === 'sign-up' ? 'Create account' : 'Sign in'}</button>

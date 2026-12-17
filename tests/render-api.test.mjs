@@ -116,6 +116,16 @@ test('welcome SMS endpoint requires the account owner to be signed in', async ()
   assert.equal((await response.json()).message, 'Sign in to continue.');
 });
 
+test('verification email endpoint requires the account owner to be signed in', async () => {
+  const response = await fetch(`${baseUrl}/api/account/verification-email`, {
+    method: 'POST',
+    headers: { Origin: allowedOrigin, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'someone-else@example.com' }),
+  });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).message, 'Sign in to continue.');
+});
+
 test('Paystack webhook rejects bad signatures and ignores unsuccessful payment events', async () => {
   const rawBody = Buffer.from(JSON.stringify({ event: 'transfer.success', data: {} }));
   const rejected = await fetch(`${baseUrl}/api/paystack/webhook`, {

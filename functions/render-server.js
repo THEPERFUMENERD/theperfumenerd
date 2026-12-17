@@ -30,6 +30,7 @@ const adminApp = getApps().length
   : initializeApp({ credential: cert(serviceAccount), projectId });
 const adminAuth = getAuth(adminApp);
 const db = getFirestore(adminApp);
+const { sendVerificationEmail } = await import('./verification-email.js');
 
 const {
   initializePaystackOrder,
@@ -184,6 +185,31 @@ async function handleRequest(request, response) {
   } catch (error) {
     if (error.status) throw error;
     throw Object.assign(new Error('Request body must be valid JSON.'), { status: 400 });
+  }
+
+  if (pathname === '/api/account/verification-email') {
+    const auth = await authenticateRequest(request, true);
+    const email = auth.token.email;
+    if (typeof email !== 'string' || !email.trim()) {
+      throw Object.assign(new Error('Your account does not have a verified email address to send to.'), { status: 400 });
+    }
+    if (auth.token.email_verified === true) {
+      sendJson(response, 200, { sent: false, status: 'already_verified' });
+      return;
+    }
+    const storeUrl = (process.env.PUBLIC_STORE_URL || 'https://www.theperfumenerd.com').replace(/\/+$/, '');
+    const verificationUrl = await adminAuth.generateEmailVerificationLink(email, {
+      url: `${storeUrl}/account?verified=1`,
+    });
+    await sendVerificationEmail({
+      email,
+      recipientName: auth.token.name,
+      verificationUrl,
+      apiKey: process.env.RESEND_API_KEY,
+      from: process.env.VERIFICATION_EMAIL_FROM,
+    });
+    sendJson(response, 200, { sent: true });
+    return;
   }
 
   let callable;
