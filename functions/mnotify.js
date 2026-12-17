@@ -28,7 +28,15 @@ export async function sendMnotifySms({
   senderId = process.env.MNOTIFY_SENDER_ID || 'PerfumeNerd',
   fetchImpl = fetch,
 }) {
-  if (typeof apiKey !== 'string' || !apiKey.trim()) {
+  if (typeof apiKey !== 'string') {
+    throw new Error('mNotify SMS is not configured on the server.');
+  }
+  apiKey = apiKey.trim();
+  if ((apiKey.startsWith('"') && apiKey.endsWith('"'))
+    || (apiKey.startsWith("'") && apiKey.endsWith("'"))) {
+    apiKey = apiKey.slice(1, -1).trim();
+  }
+  if (!apiKey) {
     throw new Error('mNotify SMS is not configured on the server.');
   }
   if (typeof senderId !== 'string' || !/^[A-Za-z0-9 ]{1,11}$/.test(senderId.trim())) {

@@ -44,6 +44,22 @@ test('sends an SMS using the configured sender and server API key', async () => 
   assert.deepEqual(result, { status: 'success' });
 });
 
+test('accepts a quoted Render API key and strips surrounding quotes', async () => {
+  let requestUrl;
+  await sendMnotifySms({
+    phone: '0241234567',
+    message: 'Welcome.',
+    apiKey: '"server-test-key"',
+    senderId: 'PerfumeNerd',
+    fetchImpl: async (url) => {
+      requestUrl = url;
+      return { ok: true, status: 200, json: async () => ({ status: 'success' }) };
+    },
+  });
+
+  assert.match(requestUrl, /\?key=server-test-key$/);
+});
+
 test('uses the PerfumeNerd sender ID when none is provided', async () => {
   let requestOptions;
   await sendMnotifySms({
