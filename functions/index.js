@@ -9,6 +9,7 @@ if (getApps().length === 0) initializeApp();
 const db = getFirestore();
 const ADMIN_EMAILS = new Set(['perfumenerd6@gmail.com', 'asiedud41@gmail.com']);
 const ADMIN_EMAIL = 'perfumenerd6@gmail.com';
+const ADMIN_ORDER_SMS_PHONE = '0554757454';
 const paymentReminderInitialDelayMs = 2 * 60 * 60 * 1000;
 const paymentReminderFollowupDelayMs = 10 * 60 * 60 * 1000;
 const paymentReminderRetryDelayMs = 60 * 60 * 1000;
@@ -198,28 +199,14 @@ async function getOrderSmsPhone(userId, checkoutPhone) {
   }
 }
 
-async function getAdministratorSmsPhone() {
-  const configuredPhone = process.env.ADMIN_ORDER_SMS_PHONE;
-  if (typeof configuredPhone === 'string' && configuredPhone.trim()) {
-    return normalizeSmsRecipient(configuredPhone);
-  }
-
-  const account = await getAdminAuth().getUserByEmail(ADMIN_EMAIL);
-  if (account.emailVerified !== true || account.email?.toLowerCase() !== ADMIN_EMAIL) {
-    throw new Error('The administrator account is not verified.');
-  }
-  const profile = await db.collection('users').doc(account.uid).get();
-  const phone = profile.data()?.phoneNumber;
-  if (typeof phone !== 'string' || !phone.trim()) {
-    throw new Error('The administrator account does not have a saved phone number.');
-  }
-  return phone.trim();
+function getAdministratorSmsPhone() {
+  return normalizeSmsRecipient(ADMIN_ORDER_SMS_PHONE);
 }
 
 async function sendAdminOrderSms(orderRef, order) {
   let phone;
   try {
-    phone = await getAdministratorSmsPhone();
+    phone = getAdministratorSmsPhone();
   } catch (error) {
     console.error('Administrator paid-order SMS could not be addressed.', error);
     return 'failed';
