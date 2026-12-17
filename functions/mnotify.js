@@ -12,9 +12,13 @@ export function normalizeSmsRecipient(value) {
 }
 
 export function selectOrderSmsPhone(profilePhone, checkoutPhone) {
-  return typeof profilePhone === 'string' && profilePhone.trim()
-    ? profilePhone.trim()
-    : checkoutPhone;
+  if (typeof profilePhone === 'string' && profilePhone.trim()) {
+    try {
+      normalizeSmsRecipient(profilePhone);
+      return profilePhone.trim();
+    } catch {}
+  }
+  return checkoutPhone;
 }
 
 export async function sendMnotifySms({

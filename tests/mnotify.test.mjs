@@ -14,6 +14,7 @@ test('normalizes Ghana mobile numbers for mNotify', () => {
 test('prefers the latest account phone over the checkout phone for order SMS', () => {
   assert.equal(selectOrderSmsPhone('  0241234567  ', '0201234567'), '0241234567');
   assert.equal(selectOrderSmsPhone('', '0201234567'), '0201234567');
+  assert.equal(selectOrderSmsPhone('+1 202 555 0123', '+233 20 123 4567'), '+233 20 123 4567');
 });
 
 test('sends an SMS using the configured sender and server API key', async () => {
